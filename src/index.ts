@@ -7,7 +7,7 @@ import { createBase64UriForWasm } from "./util";
 
 export default function wasm(): any {
   // Vitest reports { ssr: false } to plugins but execute the code in SSR
-  // Detect Vitest with the existance of plugin with the name "vitest"
+  // Detect Vitest with the existence of plugin with the name "vitest"
   let runningInVitest = false;
   return <Plugin>{
     name: "vite-plugin-wasm",
