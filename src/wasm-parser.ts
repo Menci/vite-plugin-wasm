@@ -56,40 +56,23 @@ export async function generateGlueCode(
     names.wasmUrl
   });`;
 
-  const exportsStatements = [];
-  const nameMap = new Map<string, string>();
-
-  // export const { a, b, c } = __vite__wasmModule;
-  // const { "invalid-name": __vite__wasmExport_0 } = __vite__wasmModule; export { __vite__wasmExport_0 as "invalid-name" };
+  // WASM names can be reserved words or collide with the glue's own bindings.
+  // Only use them as property keys and public export names, never as local variables.
+  const bindings: string[] = [];
+  const specifiers: string[] = [];
   exports.forEach((name, index) => {
-    if (isValidJsDecalreName(name)) {
-      exportsStatements.push(`  ${name},`);
-    } else {
-      const placeholderName = `__vite__wasmExport_${index}`;
-      const exportName = JSON.stringify(name);
-      exportsStatements.push(`  ${exportName}: ${placeholderName},`);
-      nameMap.set(name, placeholderName);
-    }
+    const localName = `__wasm${index}`;
+    const key = JSON.stringify(name);
+    bindings.push(`  ${key}: ${localName}`);
+    specifiers.push(`  ${localName} as ${VALID_JS_IDENTIFIER.test(name) ? name : key}`);
   });
-  if (nameMap.size > 0) {
-    exportsStatements.unshift(`const {`);
-    exportsStatements.push(`} = __vite__wasmModule;`);
-    exportsStatements.push(`export {`);
-    exports.forEach(name => {
-      const localName = nameMap.get(name);
-      if (localName) {
-        exportsStatements.push(`  ${localName} as ${JSON.stringify(name)},`);
-      } else {
-        exportsStatements.push(`  ${name},`);
-      }
-    });
-    exportsStatements.push(`};`);
-  } else {
-    exportsStatements.unshift(`export const {`);
-    exportsStatements.push(`} = __vite__wasmModule;`);
-  }
 
-  return [...importStatements, initCode, ...exportsStatements].join("\n");
+  return [
+    ...importStatements,
+    initCode,
+    `const {\n${bindings.join(",\n")}\n} = __vite__wasmModule;`,
+    `export {\n${specifiers.join(",\n")}\n};`
+  ].join("\n");
 }
 
 type SimpleObject = SimpleObjectKeyValue[];
@@ -112,76 +95,3 @@ function codegenSimpleObjectKeyValue(obj: SimpleObject): string {
 }
 
 const VALID_JS_IDENTIFIER = /^[$_\p{ID_Start}][$\p{ID_Continue}]*$/u;
-
-function isValidJsDecalreName(name: string): boolean {
-  return !isReservedWord(name) && VALID_JS_IDENTIFIER.test(name);
-}
-
-function isReservedWord(name: string): boolean {
-  switch (name) {
-    case "abstract":
-    case "boolean":
-    case "break":
-    case "byte":
-    case "case":
-    case "catch":
-    case "char":
-    case "class":
-    case "const":
-    case "continue":
-    case "debugger":
-    case "default":
-    case "delete":
-    case "do":
-    case "double":
-    case "else":
-    case "enum":
-    case "export":
-    case "extends":
-    case "false":
-    case "final":
-    case "finally":
-    case "float":
-    case "for":
-    case "function":
-    case "goto":
-    case "if":
-    case "implements":
-    case "import":
-    case "in":
-    case "instanceof":
-    case "int":
-    case "interface":
-    case "let":
-    case "long":
-    case "native":
-    case "new":
-    case "null":
-    case "package":
-    case "package":
-    case "private":
-    case "protected":
-    case "public":
-    case "return":
-    case "short":
-    case "static":
-    case "super":
-    case "switch":
-    case "synchronized":
-    case "this":
-    case "throw":
-    case "throws":
-    case "transient":
-    case "true":
-    case "try":
-    case "typeof":
-    case "var":
-    case "void":
-    case "volatile":
-    case "while":
-    case "with":
-    case "yield":
-      return true;
-  }
-  return false;
-}
